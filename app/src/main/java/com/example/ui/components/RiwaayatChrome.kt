@@ -23,6 +23,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Explore
@@ -303,7 +305,10 @@ fun RiwaayatDrawerContent(
   currentRoute: String?,
   wishlistCount: Int,
   bagCount: Int,
+  userDisplayName: String?,
+  userEmail: String?,
   onNavigate: (String) -> Unit,
+  onSignOut: () -> Unit,
 ) {
   ModalDrawerSheet(
     drawerContainerColor = WarmIvory,
@@ -324,6 +329,46 @@ fun RiwaayatDrawerContent(
           style = MaterialTheme.typography.bodySmall,
           color = MutedCharcoalText,
         )
+        if (!userDisplayName.isNullOrBlank()) {
+          Spacer(modifier = Modifier.height(10.dp))
+          Surface(
+            color = MutedGoldSoft,
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, SoftBorder),
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            Row(
+              modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              Icon(
+                imageVector = Icons.Outlined.AccountCircle,
+                contentDescription = null,
+                tint = DeepMaroon,
+                modifier = Modifier.size(20.dp),
+              )
+              Column(modifier = Modifier.weight(1f)) {
+                Text(
+                  text = userDisplayName,
+                  style = MaterialTheme.typography.labelLarge,
+                  color = CharcoalText,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
+                if (!userEmail.isNullOrBlank()) {
+                  Text(
+                    text = userEmail,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MutedCharcoalText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                }
+              }
+            }
+          }
+        }
       }
       HorizontalDivider(color = SoftBorder, modifier = Modifier.padding(vertical = 8.dp))
 
@@ -380,6 +425,22 @@ fun RiwaayatDrawerContent(
             unselectedTextColor = CharcoalText,
           ),
         modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp).testTag("drawer_dashboard"),
+      )
+
+      HorizontalDivider(color = SoftBorder, modifier = Modifier.padding(vertical = 12.dp))
+
+      NavigationDrawerItem(
+        label = { Text("Sign Out") },
+        selected = false,
+        onClick = onSignOut,
+        icon = { Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null) },
+        colors =
+          NavigationDrawerItemDefaults.colors(
+            unselectedContainerColor = WarmIvory,
+            unselectedIconColor = DeepMaroon,
+            unselectedTextColor = DeepMaroon,
+          ),
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp).testTag("drawer_sign_out"),
       )
     }
   }

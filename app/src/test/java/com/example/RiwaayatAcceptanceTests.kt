@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
+import com.example.auth.RiwaayatUser
 import com.example.data.Formatters
 import com.example.data.ProductCatalog
 import com.example.data.RiwaayatStorage
@@ -19,9 +20,11 @@ import com.example.model.ProductCategory
 import com.example.model.Region
 import com.example.model.SortOption
 import com.example.ui.BagActionResult
-import com.example.ui.RiwaayatApp
+import com.example.ui.RiwaayatAuthenticatedShell
 import com.example.ui.RiwaayatViewModel
+import com.example.ui.screens.AuthScreen
 import com.example.ui.theme.RiwaayatTheme
+import com.google.firebase.FirebaseApp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -249,8 +252,44 @@ class RiwaayatAcceptanceTests {
 
   @Test
   @Config(sdk = [36], qualifiers = "w360dp-h780dp")
-  fun `compose CUJ navigates from Home to Bihar Explore to Product Detail to Bag to Enquiry to Confirmation and Dashboard`() {
-    composeTestRule.setContent { RiwaayatTheme { RiwaayatApp() } }
+  fun `auth screen renders Google Sign-In on launch and handles error and retry state`() {
+    if (FirebaseApp.getApps(app).isEmpty()) {
+      FirebaseApp.initializeApp(app)
+    }
+    composeTestRule.setContent {
+      RiwaayatTheme {
+        AuthScreen(
+          onAuthSuccess = {},
+          attemptSilentSignInOnStart = false,
+          onSignInClickOverride = { _, onError, _ ->
+            onError("Test error: sign-in unavailable")
+          },
+        )
+      }
+    }
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithTag("auth_brand_title").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Sign in with Google").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("google_sign_in_button").performClick()
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithTag("auth_error_banner").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Test error: sign-in unavailable").assertIsDisplayed()
+  }
+
+  @Test
+  @Config(sdk = [36], qualifiers = "w360dp-h780dp")
+  fun `compose CUJ navigates from Home to Bihar Explore to Product Detail to Bag to Enquiry`() {
+    val vm = RiwaayatViewModel(app)
+    composeTestRule.setContent {
+      RiwaayatTheme {
+        RiwaayatAuthenticatedShell(
+          user = RiwaayatUser(uid = "test-uid", displayName = "Test Buyer", email = "buyer@example.com"),
+          viewModel = vm,
+        )
+      }
+    }
     composeTestRule.waitForIdle()
 
     composeTestRule.onNodeWithText("Wear a Story. Celebrate a Region.").assertIsDisplayed()

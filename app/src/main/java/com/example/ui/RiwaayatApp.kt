@@ -19,11 +19,18 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.credentials.CredentialManager
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -31,6 +38,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.auth.GoogleAuthHelper
+import com.example.auth.RiwaayatUser
+import com.example.auth.authStateFlow
+import com.example.auth.toRiwaayatUser
 import com.example.data.ProductCatalog
 import com.example.ui.components.RiwaayatBottomNav
 import com.example.ui.components.RiwaayatDrawerContent
@@ -38,6 +49,7 @@ import com.example.ui.components.RiwaayatNavigationRail
 import com.example.ui.components.RiwaayatTopBar
 import com.example.ui.components.SitewidePrototypeNotice
 import com.example.ui.screens.AboutScreen
+import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.BagScreen
 import com.example.ui.screens.ConfirmationScreen
 import com.example.ui.screens.DashboardScreen
@@ -49,6 +61,9 @@ import com.example.ui.screens.ProductDetailScreen
 import com.example.ui.screens.StoriesScreen
 import com.example.ui.screens.WishlistScreen
 import com.example.ui.theme.WarmIvory
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.auth
 import kotlinx.coroutines.launch
 
 object AppRoute {
@@ -70,7 +85,47 @@ object AppRoute {
 }
 
 @Composable
-fun RiwaayatApp(viewModel: RiwaayatViewModel = viewModel()) {
+fun RiwaayatApp(auth: FirebaseAuth = Firebase.auth) {
+  val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
+  val user = currentUser
+
+  if (user == null) {
+    AuthScreen(onAuthSuccess = { /* AuthStateListener updates currentUser reactively */ })
+  } else {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val credentialManager = remember(context) { CredentialManager.create(context) }
+
+    key(user.uid) {
+      val viewModel: RiwaayatViewModel =
+        viewModel(
+          key = user.uid,
+          factory =
+            viewModelFactory {
+              initializer {
+                val app =
+                  checkNotNull(this[APPLICATION_KEY]) {
+                    "APPLICATION_KEY missing from CreationExtras"
+                  }
+                RiwaayatViewModel(app)
+              }
+            },
+        )
+      RiwaayatAuthenticatedShell(
+        user = user.toRiwaayatUser(),
+        viewModel = viewModel,
+        onSignOut = { GoogleAuthHelper.signOut(credentialManager = credentialManager, scope = scope) },
+      )
+    }
+  }
+}
+
+@Composable
+fun RiwaayatAuthenticatedShell(
+  user: RiwaayatUser,
+  viewModel: RiwaayatViewModel = viewModel(),
+  onSignOut: () -> Unit = {},
+) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val navController = rememberNavController()
   val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -93,9 +148,15 @@ fun RiwaayatApp(viewModel: RiwaayatViewModel = viewModel()) {
         currentRoute = currentRoute,
         wishlistCount = uiState.wishlistCount,
         bagCount = uiState.bagTotalQuantity,
+        userDisplayName = user.displayName,
+        userEmail = user.email,
         onNavigate = { route ->
           scope.launch { drawerState.close() }
           navigateSingleTop(route)
+        },
+        onSignOut = {
+          scope.launch { drawerState.close() }
+          onSignOut()
         },
       )
     },
